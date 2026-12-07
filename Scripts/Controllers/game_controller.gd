@@ -282,7 +282,7 @@ func _on_gift_claimed(id: int, amount: int):
 
 func clear_purchased_attractions():
 	for attraction in purchased_attractions:
-		purchased_attractions[attraction] = false
+		purchased_attractions = {}
 
 func clear_all_placed_attractions():
 	for i in range(num_attraction_slots):
@@ -290,18 +290,33 @@ func clear_all_placed_attractions():
 			attractions[i].queue_free()
 
 func clear_all_visited_chars():
-	all_visited_chars.clear()
-	all_visited_chars.resize(CHAR_COUNT)
+	for i in range(all_visited_chars.size()):
+		all_visited_chars[i] = false
+
+func clear_picture_wall():
+	var pictures = wall_pictures_container.get_children()
+	for idx in range(pictures.size()):
+		if all_visited_chars[idx] == false:
+			pictures[idx].get_child(1).visible = false
+			pictures[idx].get_child(2).visible = false
+
+func clear_placed_drinks():
+	if drink != null:
+		drink.queue_free()
+
+func clear_gifts():
+	unclaimed_gifts = {};
 
 func _on_reset_requested():
 	money = 100
 	ui_controller.update_money_label(money)
 	clear_purchased_attractions()
 	clear_all_visited_chars()
-	clear_all_placed_attractions();
-	# Clear currently present characters
+	clear_picture_wall()
+	clear_all_placed_attractions()
+	clear_placed_drinks()
+	clear_gifts()
 	FIRST_LOGIN = true
-	# Should also clear the picture wall
 
 # ------------------- SAVE GAME LOGIC ------------------- #
 

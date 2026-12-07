@@ -280,7 +280,7 @@ func populate_attraction_menu(attraction_data: Array[AttractionData]) -> void:
 		attractions_menu.visible = false
 		return
 	
-	for attraction in attraction_data:	
+	for attraction in attraction_data:
 		var card = attraction_card.instantiate()
 		card.setup(attraction)
 		attraction_grid.add_child(card)
