@@ -23,7 +23,7 @@ extends CanvasLayer
 @onready var settings_button = $SettingsButton
 @onready var settings_menu = $SettingsMenu
 @onready var settings_menu_close_button = $SettingsMenu/CloseWindowButton
-@onready var reset_button = $SettingsMenu/ResetButton
+@onready var reset_button = $SettingsMenu/VBoxContainer/TextureButton
 
 # ---------- START TUTORIAL CODE ---------- #
 @onready var picture_menu = $PicturesMenu
