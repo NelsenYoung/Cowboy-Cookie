@@ -1,345 +1,107 @@
+class_name UIController
 extends CanvasLayer
+## Creates the UI pieces and connects them. Behaviour lives in the pieces themselves.
 
-@onready var game_controller = $"../GameController"
+@onready var game: GameController = $"../GameController"
+@onready var _drink_button: Button = $DrinkSlotButton/SlotButton1
+@onready var _album_button: Button = $WallPictures/Button
 
-@onready var slot_buttons_container = $AttractionSlotButtons
-@onready var slot_buttons = slot_buttons_container.get_children()
+var hud: Hud
+var menus := MenuManager.new()
+var tutorial := TutorialOverlay.new(menus)
+var slot_spots: SlotSpots
+var ads := AdService.new()
 
-@onready var attractions_menu = $AttractionMenu
-@onready var attraction_grid = $AttractionMenu/MarginContainer/ScrollContainer/AttractionGrid
-@onready var attraction_menu_close_button = $AttractionMenu/CloseButton
-@onready var purchased_attractions = game_controller.purchased_attractions
+var _tutorial_active := false
 
-@onready var drinks_menu = $DrinkMenu
-@onready var drink_grid = $DrinkMenu/Panel/MarginContainer/ScrollContainer/AttractionGrid
-@onready var drink_menu_close_button = $DrinkMenu/Panel/CloseButton
+var attraction_menu: AttractionMenu
+var drink_menu: DrinkMenu
+var gifts_menu: GiftsMenu
+var album_menu: AlbumMenu
+var settings_menu: SettingsMenu
+var shop_menu: ShopMenu
+var main_menu: MainMenu
+var gifts_tile: Control
 
-@onready var gifts_menu_button = $GiftsButton
-@onready var gifts_menu = $GiftsMenu
-@onready var gifts_vbox = $GiftsMenu/MarginContainer/ScrollContainer/VBoxContainer
+func _ready() -> void:
+	hud = Hud.new(game, self)
+	add_child(hud)
+	add_child(WallGallery.new(game, $WallPictures/MarginContainer/VFlowContainer))
+	slot_spots = SlotSpots.new(game, $AttractionSlotButtons)
+	add_child(slot_spots)
+	add_child(menus)
+	_create_menus()
+	add_child(tutorial)
+	move_child($BlackOut, -1)
+	menus.setup($BlackOut)
+	UIKit.make_invisible(_drink_button)
+	UIKit.make_invisible(_album_button)
+	_connect_signals()
 
-@onready var back_wall_button = $WallPictures/Button
-
-@onready var settings_button = $SettingsButton
-@onready var settings_menu = $SettingsMenu
-@onready var settings_menu_close_button = $SettingsMenu/CloseWindowButton
-@onready var reset_button = $SettingsMenu/VBoxContainer/TextureButton
-
-# ---------- START TUTORIAL CODE ---------- #
-@onready var picture_menu = $PicturesMenu
-@onready var picture_flow_box = $PicturesMenu/Control/MarginContainer/HScrollBar/VFlowContainer
-var picture_menu_card = preload("res://Scenes/picture_menu_card.tscn")
-# ---------- END TUTORIAL CODE ---------- #
-var character_data_card = preload("res://Scenes/CharacterDataCard.tscn")
-
-#@onready var tutorial_button = $TutorialMenu/TextureButton
-
-@onready var money_label = $MoneyDisplay/MoneyLabel
-
-signal attraction_card_selected(slot_idx: int, attraction: AttractionData)
-signal attraction_purchase_requested(slot_indx: int, attraction: AttractionData)
-signal attraction_removal_requested(slot_indx: int)
-signal drink_card_selected(drink: DrinkData)
-signal gift_claimed(idx: int, amount: int)
-signal reset_confirmed()
-
-var attraction_card = preload("res://Scenes/attraction_card.tscn")
-var drink_card = preload("res://Scenes/drink_card.tscn")
-var gift_card = preload("res://Scenes/gift_card.tscn")
-var purchase_check_menu = preload("res://Scenes/purchase_check_menu.tscn")
-var slot_idx = null
-
-func _ready():
-	var drink_slot = $DrinkSlotButton/SlotButton1
-	drink_slot.pressed.connect(_on_drink_slot_pressed)
-	gifts_menu_button.pressed.connect(_on_gifts_menu_button_pressed)
-	
-	var close_gifts_menu_button = $GiftsMenu/CloseButton
-	close_gifts_menu_button.pressed.connect(_on_close_gifts_menu_button_pressed)
-	
-	attraction_menu_close_button.pressed.connect(close_attraction_menu)
-	drink_menu_close_button.pressed.connect(close_drink_menu)
-	for i in range(slot_buttons.size()):
-		# We use the bind function here to pass extra data on a signal that does not normally have it
-		# The button.pressed signal does not emit an index normally but in this case we need it, so we use bind
-		slot_buttons[i].pressed.connect(_on_slot_button_pressed.bind(i))
-	back_wall_button.pressed.connect(_on_back_wall_button_pressed)
-	var close_button = picture_menu.get_child(2)
-	close_button.pressed.connect(_on_picture_menu_close_button_pressed)
-	
-	settings_button.pressed.connect(_on_settings_button_pressed)
-	settings_menu_close_button.pressed.connect(_on_close_settings_button_pressed)
-	reset_button.pressed.connect(_on_reset_button_pressed)
-
-func _on_settings_button_pressed():
-	settings_menu.visible = true
-
-func _on_close_settings_button_pressed():
-	settings_menu.visible = false
-
-#func _close_tutorial_menu():
-	#var tutorial_panel = $TutorialMenu
-	#tutorial_panel.visible = false
-#
-#func _open_tutorial_menu():
-	#var tutorial_panel = $TutorialMenu
-	#tutorial_panel.visible = true
-
-# ---------- START TUTORIAL CODE ---------- #
-
-func fade_out():
-	var blackout_rect = $BlackOut
-	blackout_rect.visible = true
-	var animation_player: AnimationPlayer = $AnimationPlayer
-	animation_player.play("fade_out")
-	await animation_player.animation_finished
-
-func fade_in():
-	var blackout_rect = $BlackOut
-	var animation_player: AnimationPlayer = $AnimationPlayer
-	animation_player.play("fade_in")
-	await animation_player.animation_finished
-	blackout_rect.visible = false
-
-func pull_up():
-	var animation_player: AnimationPlayer = $AnimationPlayer
-	animation_player.play("pull_up")
-	await animation_player.animation_finished
-
-func pull_down():
-	var animation_player: AnimationPlayer = $AnimationPlayer
-	animation_player.play("pull_down")
-	await animation_player.animation_finished
-
-func pull_up_attr():
-	var animation_player: AnimationPlayer = $AnimationPlayer
-	animation_player.play("pull_up_attr")
-	await animation_player.animation_finished
-
-func pull_down_attr():
-	var animation_player: AnimationPlayer = $AnimationPlayer
-	animation_player.play("pull_down_attr")
-	await animation_player.animation_finished
-
-func _on_back_wall_button_pressed():
-	
-	# Fade out Animation
-	await fade_out()
-	
-	print("back wall button pressed")
-	picture_menu.visible = true
-	var chars = game_controller.all_visited_chars
-	var char_order = game_controller.all_chars_order
-	for char in char_order:
-		var menu_card = picture_menu_card.instantiate()
-		picture_flow_box.add_child(menu_card)
-		if chars[char.id]:
-			menu_card.get_child(1).texture = char.icon
-			menu_card.get_child(3).pressed.connect(_on_character_picture_pressed.bind(char))
-		else:
-			menu_card.get_child(1).visible = false
-	await fade_in()
-	
-func _on_picture_menu_close_button_pressed():
-	await fade_out()
-	for obj in picture_flow_box.get_children():
-		obj.queue_free()
-	picture_menu.visible = false
-	await fade_in()
-	
-# ---------- END TUTORIAL CODE ---------- #
-
-func _on_character_picture_pressed(char: CharacterData):
-	var data_card = character_data_card.instantiate()
-	picture_menu.add_child(data_card)
-	data_card.setup(char)
-	data_card.get_child(0).get_child(3).pressed.connect(_close_char_data_card.bind(data_card))
-
-func _close_char_data_card(data_card):
-	data_card.queue_free()
-
-func _on_gifts_menu_button_pressed() -> void:
-	await fade_out()
-	gifts_menu.visible = true
-	
-	var gifts = game_controller.unclaimed_gifts
-	for key in gifts:
-		var char = gifts[key][0]
-		var amount = gifts[key][1]
-		var card = gift_card.instantiate()
-		print(char, amount)
-		card.setup(char, amount)
-		gifts_vbox.add_child(card)
-		var child_button = card.get_child(2)
-		child_button.pressed.connect(_on_gift_claimed.bind(card, key, amount))
-	await fade_in()
-
-func _on_gift_claimed(card: GiftCard, key: int, amount: int):
-	gift_claimed.emit(key, amount)
-	card.queue_free()
-
-func _on_close_gifts_menu_button_pressed():
-	await fade_out()
-	gifts_menu.visible = false
-	for child in gifts_vbox.get_children():
-		child.queue_free()
-	await fade_in()
-
-func update_money_label(updated_value: int):
-	money_label.text = "$%d" % updated_value
-
-func _on_drink_slot_pressed() -> void:
-	var drinks = load_drinks_from_dir()
-	populate_drink_menu(drinks)
-	drinks_menu.visible = true
-	await pull_up()
-	return
-
-func load_drinks_from_dir() -> Array[DrinkData]:
-	var drinks: Array[DrinkData] = []
-	var dir_name = "res://Resources/drinks/"
-	var dir = DirAccess.open(dir_name)
-	
-	dir.list_dir_begin()
-	var file_name = dir.get_next()
-	
-	while file_name != "":
-		if file_name.ends_with(".tres") or file_name.ends_with(".tres.remap"):
-			if file_name.ends_with(".remap"):
-				file_name = file_name.left(-6)
-			var drink = load(dir_name + file_name)
-			drinks.append(drink)
-		file_name = dir.get_next()
-	dir.list_dir_end()
-	return drinks
-
-func populate_drink_menu(drink_data: Array[DrinkData]) -> void:
-	for drink in drink_data:
-		var card = drink_card.instantiate()
-		card.setup(drink)
-		drink_grid.add_child(card)
-		card.get_child(4).pressed.connect(_on_drink_purchase_request.bind(drink))
-	return
-
-func _on_drink_purchase_request(drink: DrinkData):
-	var check_menu = purchase_check_menu.instantiate()
-	drinks_menu.add_child(check_menu)
-	check_menu.setup(drink.price)
-	
-	if game_controller.money >= drink.price:
-		check_menu.get_child(1).get_child(2).get_child(0).pressed.connect(_on_drink_card_selected.bind(drink, check_menu))
-	else:
-		check_menu.get_child(1).get_child(2).get_child(0).text = "Not Enough"
-	check_menu.get_child(1).get_child(2).get_child(1).pressed.connect(_on_purchase_declined.bind(check_menu))
-
-func _on_drink_card_selected(drink: DrinkData, check_menu):
-	check_menu.queue_free()
-	drink_card_selected.emit(drink)
-	close_drink_menu()
-
-func close_drink_menu():
-	await pull_down()
-	drinks_menu.visible = false
-	slot_idx = null
-	for child in drink_grid.get_children():
-		child.queue_free()
-
-func _on_slot_button_pressed(slot_index: int):
-	slot_idx = slot_index
-	var attractions = load_attractions_from_dir()
-	populate_attraction_menu(attractions)
-	
-	var remove_attraction_button = $AttractionMenu/RemoveButton
-	remove_attraction_button.pressed.connect(_on_remove_attraction_button_pressed.bind(slot_index))
-	
-	attractions_menu.visible = true
-	await pull_up_attr()
-	# print("Slot ", slot_idx, " Pressed!")
-	
-func load_attractions_from_dir() -> Array[AttractionData]:
-	var attractions: Array[AttractionData] = []
-	var dir_name = "res://Resources/attractions/"
-	var dir = DirAccess.open(dir_name)
-	
-	dir.list_dir_begin()
-	var file_name = dir.get_next()
-	
-	while file_name != "":
-		if file_name.ends_with(".tres") or file_name.ends_with(".tres.remap"):
-			if file_name.ends_with(".remap"):
-				file_name = file_name.left(-6)
-			var attraction = load(dir_name + file_name)
-			attractions.append(attraction)
-		file_name = dir.get_next()
-	dir.list_dir_end()
-	return attractions
-	
-func populate_attraction_menu(attraction_data: Array[AttractionData]) -> void:
-	if slot_idx == null:
-		push_error("Slot index is null!")
-		attractions_menu.visible = false
+func play_tutorial() -> void:
+	if _tutorial_active:
 		return
-	
-	for attraction in attraction_data:
-		var card = attraction_card.instantiate()
-		card.setup(attraction)
-		attraction_grid.add_child(card)
-		if attraction not in purchased_attractions:
-			var panel = card.get_child(4)
-			var style = panel.get_theme_stylebox("panel").duplicate()
-			style.bg_color.a = 0.5  # 50% transparent
-			panel.add_theme_stylebox_override("panel", style)
-			card.get_child(5).pressed.connect(_on_locked_attraction_selected.bind(slot_idx, attraction))
-		else:
-			var placed_attractions = game_controller.attractions
-			for attr_display in placed_attractions:
-				if attr_display != null and attraction == attr_display.data:
-					card.get_child(6).visible = true
-					var panel = card.get_child(4)
-					var style = panel.get_theme_stylebox("panel").duplicate()
-					style.bg_color.a = 0.5  # 50% transparent
-					panel.add_theme_stylebox_override("panel", style)
-			card.get_child(5).pressed.connect(_on_attraction_card_selected.bind(slot_idx, attraction))
-	return
+	_tutorial_active = true
+	if menus.current != null:
+		await menus.close()
+	await tutorial.play(TutorialScript.build(self))
+	_tutorial_active = false
 
-func _on_attraction_card_selected(slot_index: int, attraction: AttractionData):
-	attraction_card_selected.emit(slot_index, attraction)
-	close_attraction_menu()
+func slot_button(slot: int) -> Control:
+	return slot_spots.button_at(slot)
 
-func _on_remove_attraction_button_pressed(slot_index: int):
-	attraction_removal_requested.emit(slot_index)
-	close_attraction_menu()
-	pass
+func drink_button() -> Control:
+	return _drink_button
 
-func _on_locked_attraction_selected(slot_idx: int, attraction: AttractionData):
-	var check_menu = purchase_check_menu.instantiate()
-	attractions_menu.add_child(check_menu)
-	check_menu.setup(attraction.price)
-	if game_controller.money >= attraction.price:
-		check_menu.get_child(1).get_child(2).get_child(0).pressed.connect(_on_purchase_requested.bind(slot_idx, attraction, check_menu))
-	else:
-		check_menu.get_child(1).get_child(2).get_child(0).text = "Not Enough"
-	check_menu.get_child(1).get_child(2).get_child(1).pressed.connect(_on_purchase_declined.bind(check_menu))
+func album_button() -> Control:
+	return _album_button
 
-func _on_purchase_requested(slot_idx: int, attraction: AttractionData, check_menu):
-	check_menu.queue_free()
-	attraction_purchase_requested.emit(slot_idx, attraction)
-	close_attraction_menu()
+func _create_menus() -> void:
+	attraction_menu = AttractionMenu.new(game, $AttractionMenu)
+	drink_menu = DrinkMenu.new(game, $DrinkMenu)
+	gifts_menu = GiftsMenu.new(game, $GiftsMenu)
+	album_menu = AlbumMenu.new(game, $PicturesMenu)
+	settings_menu = SettingsMenu.new(game, $SettingsMenu)
+	shop_menu = ShopMenu.new(game)
+	main_menu = MainMenu.new(game)
+	for menu: GameMenu in [shop_menu, main_menu]:
+		add_child(menu.panel)
+		move_child(menu.panel, hud.money_tag.get_index())  # Money stays readable on top.
+	for menu: GameMenu in [attraction_menu, drink_menu, gifts_menu, album_menu, settings_menu]:
+		SaloonStyle.apply(menu.panel)
+		menus.register(menu)
+	menus.register(shop_menu)
+	menus.register(main_menu)
 
-func _on_purchase_declined(check_menu):
-	check_menu.queue_free()
+	var donut := UIKit.crop(preload("res://Assets/Donut Don.png"), Rect2(45, 40, 165, 175))
+	var jawbreaker := UIKit.crop(preload("res://Assets/Jawbreaker Joe.png"), Rect2(40, 41, 165, 175))
+	main_menu.add_entry("Drinks", game.assets.drink_icon(game.catalog.drinks[0]), drink_menu)
+	gifts_tile = main_menu.add_entry("Gifts", preload("res://Assets/UI/Coin Icon(Silver).png"), gifts_menu)
+	main_menu.add_entry("Characters", donut, album_menu)
+	main_menu.add_entry("Shop", preload("res://Assets/UI/Money Icon.png"), shop_menu)
+	main_menu.add_entry("Settings", jawbreaker, settings_menu)
+	main_menu.add_close_entry()
 
-func close_attraction_menu():
-	await pull_down_attr()
-	attractions_menu.visible = false
-	slot_idx = null
-	for child in attraction_grid.get_children():
-		child.queue_free()
-	
-	var remove_attraction_button = $AttractionMenu/RemoveButton
-	remove_attraction_button.pressed.disconnect(_on_remove_attraction_button_pressed)
+func _connect_signals() -> void:
+	slot_spots.pressed.connect(func(slot: int) -> void: _open(attraction_menu, slot))
+	_drink_button.pressed.connect(_open.bind(drink_menu))
+	_album_button.pressed.connect(_open.bind(album_menu))
+	hud.gifts_pressed.connect(_open.bind(gifts_menu))
+	hud.menu_pressed.connect(_open.bind(main_menu))
+	main_menu.chosen.connect(menus.switch_to)
+	menus.opening.connect(func(_menu: GameMenu) -> void: hud.set_buttons_visible(false))
+	menus.closed.connect(func(_menu: GameMenu) -> void: _return_to_room())
+	settings_menu.tutorial_requested.connect(play_tutorial)
+	game.player_acted.connect(ads.record_action)
+	game.state_replaced.connect(ads.reset)
 
-# <----------    RESET BUTTON    ---------->
-func _on_reset_button_pressed():
-	reset_confirmed.emit()
-	settings_menu.visible = false
+func _open(menu: GameMenu, context: Variant = null) -> void:
+	if not menus.is_idle():
+		return
+	ads.record_action()
+	menus.open(menu, context)
+
+func _return_to_room() -> void:
+	hud.set_buttons_visible(true)
+	if not _tutorial_active:
+		ads.show_if_due(self)
