@@ -1,29 +1,34 @@
-# attraction_display.gd
 extends Node2D
 class_name AttractionDisplay
+## Draws one placed attraction and the characters sitting at it.
 
-@onready var sprite = $Sprite2D
-@onready var root = $"."
+const SlotScene = preload("res://Scenes/AttractionSlotNode.tscn")
+## From the corner of a slot button to the centre of the attraction above it.
+const SLOT_OFFSET := Vector2(128, -128)
 
-var texture: Texture2D
-var data: AttractionData
-var slots: Array[AttractionSlotData]
-var slot_nodes: Array[AttractionSlotNode]
-const AttractionSlotNode = preload("res://Scenes/AttractionSlotNode.tscn")
+var placed: PlacedAttraction
+var slot_nodes: Array[AttractionSlotNode] = []
 
-func setup(attraction_data: AttractionData, slot_position: Vector2):
-	texture = attraction_data.texture
-	position.x = slot_position[0] + 128
-	position.y = slot_position[1] - 128
-	data = attraction_data
+var _assets: AssetLibrary
 
-func create_slots():
-	for slot in data.slots:
-		var slot_instance = AttractionSlotNode.instantiate()
-		slot_instance.setup(slot.duplicate())
-		root.add_child(slot_instance)
-		slot_nodes.append(slot_instance)
+@onready var sprite: Sprite2D = $Sprite2D
 
-func _ready():
-	sprite.texture = texture
-	create_slots()
+func setup(p_placed: PlacedAttraction, slot_position: Vector2, assets: AssetLibrary) -> void:
+	placed = p_placed
+	_assets = assets
+	position = slot_position + SLOT_OFFSET
+
+func _ready() -> void:
+	sprite.texture = _assets.attraction(placed.data)
+	sprite.scale = AssetLibrary.canvas_scale(sprite.texture)
+	for seat in placed.visits.size():
+		var slot_node: AttractionSlotNode = SlotScene.instantiate()
+		add_child(slot_node)
+		slot_nodes.append(slot_node)
+	refresh()
+
+func refresh() -> void:
+	for seat in slot_nodes.size():
+		var visit := placed.visits[seat]
+		var texture := _assets.pose(placed.data, placed.data.slots[seat], visit.character) if visit != null else null
+		slot_nodes[seat].show_visit(visit, texture)

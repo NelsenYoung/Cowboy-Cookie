@@ -1,19 +1,28 @@
 extends Control
 class_name GiftCard
 
-var character_data: CharacterData
-var amount: int
+signal claimed
 
-@onready var label = $HBoxContainer/Label
-@onready var char_icon = $HBoxContainer/TextureRect
-@onready var name_label = $NameLabel
+var _gift: Gift
+var _icon: Texture2D
 
-func setup(character: CharacterData, gift_amount: int) -> void:
-	character_data = character
-	amount = gift_amount
+@onready var label: Label = $HBoxContainer/Label
+@onready var icon: TextureRect = $HBoxContainer/TextureRect
+@onready var name_label: Label = $NameLabel
+var button: Button
 
-func _ready():
-	label.text ="$%d" % amount
-	# This is temporary and must change later. Character data should have something like an icon field
-	char_icon.texture = character_data.icon
-	name_label.text = character_data.char_name
+func setup(gift: Gift, texture: Texture2D) -> void:
+	_gift = gift
+	_icon = texture
+
+func _ready() -> void:
+	SaloonStyle.apply(self)
+	icon.texture = _icon
+	name_label.text = _gift.character.char_name
+	label.text = TrinketCatalog.name_for(_gift.character) if _gift.is_trinket else "$%d" % _gift.amount
+	$TextureButton.visible = false  # A labelled button is clearer than the scene's red X.
+	button = UIKit.button("Collect")
+	UIKit.style_button(button, 36, Palette.LIGHT_WOOD)
+	add_child(button)
+	button.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 28)
+	button.pressed.connect(claimed.emit)

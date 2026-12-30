@@ -1,25 +1,18 @@
 extends Node2D
 class_name AttractionSlotNode
+## One seat. Keeps the displayed character in step with the Visit it is given.
 
-var data: AttractionSlotData
-var character: CharacterDisplay = null
-
-@onready var root = $"."
 const CharacterScene = preload("res://Scenes/CharacterDisplay.tscn")
 
-func setup(slot_data: AttractionSlotData):
-	data = slot_data
-	data.character = null
+var character: CharacterDisplay = null
 
-func spawn_char(char: CharacterData, time: float, drink_expiration_time: float):
-	var char_instance = CharacterScene.instantiate()
-	char_instance.setup(data, char, time, drink_expiration_time)
-	root.add_child(char_instance)
-	character = char_instance
-	data.character = char
-
-func remove_char():
+func show_visit(visit: Visit, texture: Texture2D) -> void:
 	if character != null:
+		if character.visit == visit:
+			return
 		character.queue_free()
-	character = null
-	data.character = null
+		character = null
+	if visit != null:
+		character = CharacterScene.instantiate()
+		character.setup(visit, texture)
+		add_child(character)

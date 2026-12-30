@@ -1,10 +1,12 @@
 extends Control
 
-@onready var picture = $PictureContainer/Picture
+@onready var picture: TextureRect = $PictureContainer/Picture
+@onready var container: Control = $PictureContainer
+@onready var frame: TextureRect = $Frame
 
-# Called when the node enters the scene tree for the first time.
-func _ready() -> void:
-	pass # Replace with function body.
+func setup(icon: Texture2D) -> void:
+	picture.texture = icon
 
-func setup(char_data: CharacterData):
-	picture.texture = char_data.icon
+func set_unlocked(unlocked: bool) -> void:
+	container.visible = unlocked
+	frame.visible = unlocked
